@@ -11,16 +11,17 @@ class CheckRole
     /**
      * Handle an incoming request.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
      * @param  mixed  ...$roles
-     * @return \Symfony\Component\HttpFoundation\Response
      */
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
         $user = $request->user();
+        $user?->loadMissing('role');
 
-        if (!$user || !in_array(strtolower($user->role->name_role), array_map('strtolower', $roles))) {
+        $roleName = strtolower((string) ($user?->role?->name_role ?? ''));
+        $allowedRoles = array_map('strtolower', $roles);
+
+        if (! $user || $roleName === '' || ! in_array($roleName, $allowedRoles)) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 

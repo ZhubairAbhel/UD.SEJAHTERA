@@ -14,9 +14,9 @@ return new class extends Migration
         Schema::create('unit', function (Blueprint $table) {
             $table->id();
             $table->foreignId('id_product_type')->constrained('product_type');
-            $table->foreignId('id_branch')->constrained('branch');
             $table->string('unit_name');
             $table->integer('price');
+            $table->float('cost_price');
             $table->float('stock');
             $table->float('min_stock');
             $table->timestamps();

@@ -24,7 +24,6 @@ class User extends Authenticatable
         'password',
         'username',
         'id_role',
-        'id_branch',
     ];
 
     /**
@@ -37,25 +36,9 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-    public function role() {
+    public function role()
+    {
         return $this->belongsTo(Role::class, 'id_role');
-    }
-
-    public function branch() {
-        return $this->belongsTo(Branch::class, 'id_branch');
-    }
-
-    public function transferStocksSent(){
-        return $this->hasMany(TransferStock::class, 'id_user');
-    }
-
-    // Transfer stok yang diterima oleh user ini
-    public function transferStocksReceived(){
-        return $this->hasMany(TransferStock::class, 'id_user_2');
-    }
-
-    public function moneyFlow(){
-        return $this->hasMany(MoneyFlow::class, 'id_user');
     }
 
     /**

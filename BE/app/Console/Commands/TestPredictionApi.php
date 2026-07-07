@@ -2,12 +2,13 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Services\PredictionService;
+use Illuminate\Console\Command;
 
 class TestPredictionApi extends Command
 {
     protected $signature = 'prediction:test {product?}';
+
     protected $description = 'Test prediction API functionality';
 
     public function handle()
@@ -22,6 +23,7 @@ class TestPredictionApi extends Command
             $this->info('✅ Prediction API is healthy');
         } else {
             $this->error('❌ Prediction API is not responding');
+
             return 1;
         }
 
@@ -47,10 +49,11 @@ class TestPredictionApi extends Command
             );
 
             if (isset($prediction['note'])) {
-                $this->warn('⚠️  ' . $prediction['note']);
+                $this->warn('⚠️  '.$prediction['note']);
             }
         } else {
             $this->error('❌ Prediction failed');
+
             return 1;
         }
 

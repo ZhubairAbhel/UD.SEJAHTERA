@@ -11,8 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('transfer_stock', function (Blueprint $table) {
-            $table->dropColumn(['product_price_gives', 'total_price']);
+        Schema::create('stock_in', function (Blueprint $table) {
+            $table->id();
+            $table->date('tanggal');
+            $table->enum('jenis_kepiting', ['A', 'B', 'C']);
+            $table->decimal('jumlah', 10, 2);
+            $table->timestamps();
         });
     }
 
@@ -21,9 +25,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('transfer_stock', function (Blueprint $table) {
-            $table->integer('product_price_gives')->nullable();
-            $table->integer('total_price')->nullable();
-        });
+        Schema::dropIfExists('stock_in');
     }
 };

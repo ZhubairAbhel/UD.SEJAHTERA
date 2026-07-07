@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ProductType;
+use Illuminate\Http\Request;
 
 class ProductTypeController extends Controller
 {
@@ -34,6 +34,7 @@ class ProductTypeController extends Controller
         ]);
 
         $productType = ProductType::create($validated);
+
         return response()->json($productType, 201);
 
     }
@@ -59,23 +60,23 @@ class ProductTypeController extends Controller
      */
     public function update(Request $request, string $id)
     {
-            $productType = ProductType::findOrFail($id);
+        $productType = ProductType::findOrFail($id);
 
-            $validated = $request->validate([
-                'id_product' => 'sometimes|exists:product,id',
-                'product_name_type' => 'sometimes|string|max:255',
-            ]);
+        $validated = $request->validate([
+            'id_product' => 'sometimes|exists:product,id',
+            'product_name_type' => 'sometimes|string|max:255',
+        ]);
 
-            if (empty($validated)) {
-                return response()->json(['message' => 'No data to update'], 422);
-            }
+        if (empty($validated)) {
+            return response()->json(['message' => 'No data to update'], 422);
+        }
 
-            $productType->update($validated);
+        $productType->update($validated);
 
-            return response()->json([
-                'message' => 'Update successful',
-                'data' => $productType,
-            ]);
+        return response()->json([
+            'message' => 'Update successful',
+            'data' => $productType,
+        ]);
     }
 
     /**

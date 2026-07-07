@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Product;
+use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
@@ -29,10 +29,10 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'product_name' => 'required|string'
+            'product_name' => 'required|string',
         ]);
 
-    return Product::create($request->only('product_name'));
+        return Product::create($request->only('product_name'));
     }
 
     /**
@@ -58,6 +58,7 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
         $product->update($request->only('product_name'));
+
         return $product;
     }
 

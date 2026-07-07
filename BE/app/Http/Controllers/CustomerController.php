@@ -15,6 +15,7 @@ class CustomerController extends Controller
         $user = auth()->user();
 
         $customers = Customer::all();
+
         return response()->json($customers);
     }
 
@@ -34,10 +35,11 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'customer_address' => 'required|string|max:255',
-            'phone' => 'required|string|max:12',
+            'phone' => ['required', 'regex:/^(?:\\+62|62|0)[0-9]{9,13}$/'],
         ]);
 
         $customer = Customer::create($validated);
+
         return response()->json($customer, 201);
     }
 
@@ -67,10 +69,11 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
             'customer_address' => 'sometimes|string|max:255',
-            'phone' => 'sometimes|string|max:12',
+            'phone' => ['sometimes', 'regex:/^(?:\\+62|62|0)[0-9]{9,13}$/'],
         ]);
 
         $customer->update($validated);
+
         return response()->json($customer);
     }
 
@@ -79,17 +82,18 @@ class CustomerController extends Controller
      */
     public function destroy($id)
     {
-            try {
-        $customer = Customer::findOrFail($id);
-        $customer->delete();
+        try {
+            $customer = Customer::findOrFail($id);
+            $customer->delete();
 
-        return response()->json(['message' => 'Customer deleted successfully.']);
-    } catch (\Exception $e) {
-        \Log::error('Delete customer error: ' . $e->getMessage()); // Tambahkan ini
-        return response()->json([
-            'error' => 'Failed to delete customer',
-            'message' => $e->getMessage()
-        ], 500);
-    }
+            return response()->json(['message' => 'Customer deleted successfully.']);
+        } catch (\Exception $e) {
+            \Log::error('Delete customer error: '.$e->getMessage()); // Tambahkan ini
+
+            return response()->json([
+                'error' => 'Failed to delete customer',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
 }

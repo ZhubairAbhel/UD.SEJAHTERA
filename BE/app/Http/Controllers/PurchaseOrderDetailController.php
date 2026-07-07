@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PurchaseOrderDetail;
 use App\Models\PurchaseOrder;
-use Illuminate\Http\Request;
+use App\Models\PurchaseOrderDetail;
 use App\Models\Unit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderDetailController extends Controller
 {
@@ -25,7 +26,6 @@ class PurchaseOrderDetailController extends Controller
                 'created_at' => $details->created_at,
                 'total_price' => $details->total_price,
                 'username' => $details->purchaseOrder->users->username ?? null,
-                'branch' => $details->purchaseOrder->users->branch->branch_name ?? null,
                 'product_name_type' => $details->unit->productType->product_name_type ?? null,
                 'product_name' => $details->unit->productType->product->product_name ?? null,
             ];
@@ -43,60 +43,63 @@ class PurchaseOrderDetailController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-public function store(Request $request)
-{
-    $user = auth()->user();
+    public function store(Request $request)
+    {
+        $user = auth()->user();
 
-    if (!$user) {
-        return response()->json(['message' => 'Unauthenticated'], 401);
-    }
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
 
-    $validated = $request->validate([
-        'id_unit' => 'required|exists:unit,id',
-        'qty' => 'required|integer|min:1',
-        'vendor' => 'required|string|max:255',
-        'cost_price' => 'required|numeric|min:0',
-    ]);
-
-    $unit = Unit::findOrFail($validated['id_unit']);
-
-    // Cari transaksi aktif (pending) dari user
-    $purchaseOrder = PurchaseOrder::where('id_user', $user->id)
-        ->where('status', 'pending')
-        ->latest()
-        ->first();
-
-    // Jika tidak ada, buat transaksi baru
-    if (!$purchaseOrder) {
-        $purchaseOrder = PurchaseOrder::create([
-            'id_user' => $user->id,
-            'date' => now(),
-            'status' => 'pending',
+        $validated = $request->validate([
+            'id_unit' => 'required|exists:unit,id',
+            'qty' => 'required|numeric|min:0.01',
+            'vendor' => 'required|string|max:255',
+            'cost_price' => 'required|numeric|min:0',
         ]);
+
+        $unit = Unit::findOrFail($validated['id_unit']);
+
+        // Cari transaksi aktif (pending) dari user
+        $purchaseOrder = PurchaseOrder::where('id_user', $user->id)
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        // Jika tidak ada, buat transaksi baru
+        if (! $purchaseOrder) {
+            $purchaseOrder = PurchaseOrder::create([
+                'id_user' => $user->id,
+                'date' => now(),
+                'status' => 'pending',
+            ]);
+        }
+
+        // Tambahkan id_purchase_order ke validated data
+        $validated['id_purchase_order'] = $purchaseOrder->id;
+
+        // Hitung total harga
+        $validated['total_price'] = $validated['qty'] * $validated['cost_price'];
+
+        $detail = DB::transaction(function () use ($validated, $unit) {
+            // Tambahkan detail ke purchase_order
+            $detail = PurchaseOrderDetail::create($validated);
+
+            // Tambahkan stok unit dan perbarui cost_price
+            $unit->increment('stock', $validated['qty']);
+            $unit->cost_price = $validated['cost_price'];
+            $unit->save();
+
+            return $detail;
+        });
+
+        return response()->json($detail, 201);
     }
-
-    // Tambahkan id_purchase_order ke validated data
-    $validated['id_purchase_order'] = $purchaseOrder->id;
-
-    // Hitung total harga
-    $validated['total_price'] = $validated['qty'] * $validated['cost_price'];
-
-    // Tambahkan detail ke purchase_order
-    $detail = PurchaseOrderDetail::create($validated);
-
-    // Tambahkan stok unit dan perbarui cost_price
-    $unit->increment('stock', $validated['qty']);
-    $unit->cost_price = $validated['cost_price'];
-    $unit->save();
-
-    return response()->json($detail, 201);
-}
-
 
     /**
      * Display the specified resource.
      */
-    public function show(PurchaseOrderDetail $purchaseOrderDetail, $id)
+    public function show($id)
     {
         $detail = PurchaseOrderDetail::with(['purchaseOrder.user', 'unit'])->findOrFail($id);
 
@@ -105,7 +108,7 @@ public function store(Request $request)
             'purchase_order' => [
                 'id' => $detail->purchaseOrder->id,
                 'date' => $detail->purchaseOrder->date,
-                'user' => $detail->purchaseOrder->user->name ?? null,
+                'user' => $detail->purchaseOrder->users->name ?? null,
             ],
             'unit' => [
                 'id' => $detail->unit->id,
@@ -113,6 +116,8 @@ public function store(Request $request)
             ],
             'vendor' => $detail->vendor,
             'qty' => $detail->qty,
+            'qty_unit' => 'kg',
+            'qty_with_unit' => $detail->qty.' kg',
             'cost_price' => $detail->cost_price,
             'total_price' => $detail->total_price,
         ]);
@@ -131,7 +136,42 @@ public function store(Request $request)
      */
     public function update(Request $request, PurchaseOrderDetail $purchaseOrderDetail)
     {
-        //
+        $validated = $request->validate([
+            'vendor' => 'sometimes|string|max:255',
+            'qty' => 'sometimes|numeric|min:0.01',
+            'cost_price' => 'sometimes|numeric|min:0',
+        ]);
+
+        if (empty($validated)) {
+            return response()->json(['message' => 'No data to update'], 422);
+        }
+
+        DB::transaction(function () use (&$validated, $purchaseOrderDetail) {
+            $unit = $purchaseOrderDetail->unit;
+
+            if (isset($validated['qty']) && $unit) {
+                $qtyDifference = $validated['qty'] - $purchaseOrderDetail->qty;
+                $nextStock = $unit->stock + $qtyDifference;
+                if ($nextStock < 0) {
+                    abort(422, 'Stok unit tidak boleh negatif setelah pembaruan detail pembelian.');
+                }
+                $unit->stock = $nextStock;
+                $unit->save();
+            }
+
+            if (isset($validated['qty']) || isset($validated['cost_price'])) {
+                $qty = $validated['qty'] ?? $purchaseOrderDetail->qty;
+                $costPrice = $validated['cost_price'] ?? $purchaseOrderDetail->cost_price;
+                $validated['total_price'] = $qty * $costPrice;
+            }
+
+            $purchaseOrderDetail->update($validated);
+        });
+
+        return response()->json([
+            'message' => 'Purchase order detail updated successfully',
+            'data' => $purchaseOrderDetail->fresh(),
+        ]);
     }
 
     /**
@@ -139,11 +179,17 @@ public function store(Request $request)
      */
     public function destroy($id)
     {
-        $detail = PurchaseOrderDetail::findOrFail($id);
-        $unit = Unit::findOrFail($detail->id_unit);
+        DB::transaction(function () use ($id) {
+            $detail = PurchaseOrderDetail::findOrFail($id);
+            $unit = Unit::findOrFail($detail->id_unit);
 
-        $unit->decrement('stock', $detail->qty);
-        $detail->delete();
+            if ($unit->stock < $detail->qty) {
+                abort(422, 'Stok unit tidak mencukupi untuk penghapusan detail pembelian.');
+            }
+
+            $unit->decrement('stock', $detail->qty);
+            $detail->delete();
+        });
 
         return response()->json(['message' => 'Detail pembelian dihapus']);
     }

@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('money_flows', function (Blueprint $table) {
-            $table->dateTime('date');
+        Schema::table('stock_out', function (Blueprint $table) {
+            $table->string('jenis_kepiting', 255)->after('tanggal')->default('A');
         });
     }
 
@@ -21,8 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('money_flows', function (Blueprint $table) {
-            Schema::dropIfExists('money_flows');
+        Schema::table('stock_out', function (Blueprint $table) {
+            $table->dropColumn('jenis_kepiting');
         });
     }
 };

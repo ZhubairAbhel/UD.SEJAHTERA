@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('flow_type', function (Blueprint $table) {
+        Schema::create('stock_out', function (Blueprint $table) {
             $table->id();
-            $table->string('name_flow');
+            $table->date('tanggal');
+            $table->decimal('jumlah', 10, 2);
+            $table->text('keterangan')->nullable();
             $table->timestamps();
         });
     }
@@ -23,6 +25,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('flow_type');
+        Schema::dropIfExists('stock_out');
     }
 };
